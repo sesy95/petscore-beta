@@ -49,10 +49,66 @@
     const { useState, useEffect, useMemo, useRef } = React;
 
     // ============================================================================
-    // INCOLLA QUI I TUOI 2 CODICI DI SUPABASE (Righe 41 e 42)
+    // 1. CONFIGURAZIONE SUPABASE (Incolla qui i tuoi 2 codici)
     // ============================================================================
-    const DEFAULT_SUPABASE_URL = "https://ifxcuoiohdvzmtsgxeyi.supabase.co";
-    const DEFAULT_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlmeGN1b2lvaGR2em10c2d4ZXlpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI0MTI3NTAsImV4cCI6MjEwNzk4ODc1MH0.B4gdW_PzCESIN4hniW0K6rsBTmUhYVOwkZ1cdMkdSyk";
+    const DEFAULT_SUPABASE_URL = "INSERISCI_QUI_IL_TUO_SUPABASE_URL";
+    const DEFAULT_SUPABASE_ANON_KEY = "INSERISCI_QUI_LA_TUA_SUPABASE_ANON_KEY";
+
+    // ============================================================================
+    // 2. CONFIGURAZIONE LINK AFFILIATI MULTI-STORE (Lascia "" finché non li attivi)
+    // ============================================================================
+    const AFFILIATE_CONFIG = {
+      amazonTag: "",           // Es. "petscore-21" (Amazon PartnerNet)
+      awinPublisherId: "",     // Es. "123456" (Il tuo ID Editore su Awin)
+      zooplusMerchantId: "",   // Es. "1234" (ID programma Zooplus su Awin)
+      arcaplanetMerchantId: "",// Es. "5678" (ID programma Arcaplanet su Awin)
+      bauzaarMerchantId: ""    // Es. "9012" (ID programma Bauzaar su Awin)
+    };
+
+    // Genera query di ricerca pulita (Marca + prime parole chiave del nome)
+    function buildCleanSearchQuery(product) {
+      const brand = (product.brand || '').trim();
+      const rawName = (product.name || '')
+        .replace(/[—–\-()[\],.;:/&]/g, ' ')
+        .replace(/\b\d+(\.\d+)?\s*(kg|g|ml|l|pz)\b/gi, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      const words = rawName.split(' ').filter(w => w.length > 1).slice(0, 5);
+      const brandLower = brand.toLowerCase();
+      const filteredWords = words.filter(w => !brandLower.includes(w.toLowerCase()));
+      return `${brand} ${filteredWords.join(' ')}`.trim();
+    }
+
+    // Genera i link multi-store con eventuale tracking affiliato
+    function buildStoreOffers(product) {
+      const query = buildCleanSearchQuery(product);
+      const encoded = encodeURIComponent(query);
+
+      const amazonUrl = `https://www.amazon.it/s?k=${encoded}${AFFILIATE_CONFIG.amazonTag ? `&tag=${encodeURIComponent(AFFILIATE_CONFIG.amazonTag)}` : ''}`;
+
+      const rawZooplus = `https://www.zooplus.it/search/results?q=${encoded}`;
+      const zooplusUrl = (AFFILIATE_CONFIG.awinPublisherId && AFFILIATE_CONFIG.zooplusMerchantId)
+        ? `https://www.awin1.com/cread.php?awinmid=${AFFILIATE_CONFIG.zooplusMerchantId}&awinaffid=${AFFILIATE_CONFIG.awinPublisherId}&ued=${encodeURIComponent(rawZooplus)}`
+        : rawZooplus;
+
+      const rawArcaplanet = `https://www.arcaplanet.it/search?q=${encoded}`;
+      const arcaplanetUrl = (AFFILIATE_CONFIG.awinPublisherId && AFFILIATE_CONFIG.arcaplanetMerchantId)
+        ? `https://www.awin1.com/cread.php?awinmid=${AFFILIATE_CONFIG.arcaplanetMerchantId}&awinaffid=${AFFILIATE_CONFIG.awinPublisherId}&ued=${encodeURIComponent(rawArcaplanet)}`
+        : rawArcaplanet;
+
+      const rawBauzaar = `https://www.bauzaar.it/catalogsearch/result/?q=${encoded}`;
+      const bauzaarUrl = (AFFILIATE_CONFIG.awinPublisherId && AFFILIATE_CONFIG.bauzaarMerchantId)
+        ? `https://www.awin1.com/cread.php?awinmid=${AFFILIATE_CONFIG.bauzaarMerchantId}&awinaffid=${AFFILIATE_CONFIG.awinPublisherId}&ued=${encodeURIComponent(rawBauzaar)}`
+        : rawBauzaar;
+
+      return [
+        { store: 'Amazon', note: 'Consegna rapida Prime', badge: 'Più scelto', priceHint: product.priceAvg || 'Vedi prezzo', url: amazonUrl },
+        { store: 'Zooplus', note: 'Specializzato Pet & formati scorta', badge: 'Risparmio', priceHint: 'Confronta', url: zooplusUrl },
+        { store: 'Arcaplanet', note: 'Spedizione o ritiro in negozio', badge: '', priceHint: 'Vedi offerta', url: arcaplanetUrl },
+        { store: 'Bauzaar', note: 'Store italiano dedicato', badge: '', priceHint: 'Vedi offerta', url: bauzaarUrl }
+      ];
+    }
 
     // ============================================================================
     // PALETTE PASTELLO & OPZIONI PET
@@ -205,18 +261,38 @@
     };
 
     // ============================================================================
-    // PACKSHOT PRODOTTO E-COMMERCE (Foto Reale + Packshot Studio SVG di Backup)
+    // PACKSHOT PRODOTTO E-COMMERCE (Miniatura Lista + Hero Grande con Zoom)
     // ============================================================================
-    const ProductPackshot = ({ product, size = 'md' }) => {
+    const ProductPackshot = ({ product, size = 'md', onZoom }) => {
       const [imgError, setImgError] = useState(false);
-      const dims = size === 'lg' ? 'w-36 h-36 rounded-3xl' : 'w-20 h-20 rounded-2xl';
       const sub = (product.subCategory || '').toLowerCase();
+      const targetUrl = size === 'hero'
+        ? (product.imageUrlHD || product.imageUrl)
+        : (product.imageUrl || product.imageUrlHD);
 
-      if (product.imageUrl && !imgError) {
+      if (targetUrl && !imgError) {
+        if (size === 'hero') {
+          return (
+            <div
+              onClick={() => onZoom && onZoom(targetUrl)}
+              className="w-full h-60 bg-white rounded-3xl border border-slate-100 flex items-center justify-center p-4 relative overflow-hidden cursor-zoom-in group"
+            >
+              <img
+                src={targetUrl}
+                alt={product.name}
+                onError={() => setImgError(true)}
+                className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-105"
+              />
+              <span className="absolute bottom-3 right-3 bg-slate-900/75 text-white text-[10px] font-bold px-2.5 py-1 rounded-full backdrop-blur-xs">
+                🔍 Ingrandisci
+              </span>
+            </div>
+          );
+        }
         return (
-          <div className={`${dims} bg-white border border-slate-100 shadow-xs flex items-center justify-center p-2 shrink-0 overflow-hidden`}>
+          <div className="w-20 h-20 rounded-2xl bg-white border border-slate-100 shadow-xs flex items-center justify-center p-2 shrink-0 overflow-hidden">
             <img
-              src={product.imageUrl}
+              src={targetUrl}
               alt={product.name}
               onError={() => setImgError(true)}
               className="w-full h-full object-contain"
@@ -226,7 +302,7 @@
         );
       }
 
-      // Packshot vettoriale stile E-commerce Studio se non c'è foto esterna
+      // Packshot vettoriale studio se non c'è foto esterna
       let packColor = '#10B981';
       let packBg = '#ECFDF5';
       let packTag = 'DRY FOOD';
@@ -235,13 +311,14 @@
       else if (sub.includes('igiene')) { packColor = '#8B5CF6'; packBg = '#F5F3FF'; packTag = 'pH 7.0'; }
       else if (sub.includes('lettiera')) { packColor = '#14B8A6'; packBg = '#F0FDFA'; packTag = 'ECO TOFU'; }
 
+      const containerClass = size === 'hero'
+        ? 'w-full h-56 rounded-3xl border border-slate-200/60 flex flex-col items-center justify-center p-4 bg-white'
+        : 'w-20 h-20 rounded-2xl border border-slate-200/60 shadow-xs flex flex-col items-center justify-center p-2 shrink-0 bg-white';
+
       return (
-        <div
-          className={`${dims} border border-slate-200/60 shadow-xs flex flex-col items-center justify-center p-2 shrink-0 relative overflow-hidden`}
-          style={{ backgroundColor: '#FFFFFF' }}
-        >
-          <div className="w-full h-full rounded-xl flex flex-col items-center justify-center p-1.5" style={{ backgroundColor: packBg }}>
-            <svg viewBox="0 0 80 80" className={size === 'lg' ? 'w-20 h-20' : 'w-11 h-11'}>
+        <div className={containerClass}>
+          <div className="w-full h-full rounded-2xl flex flex-col items-center justify-center p-2" style={{ backgroundColor: packBg }}>
+            <svg viewBox="0 0 80 80" className={size === 'hero' ? 'w-28 h-28' : 'w-11 h-11'}>
               {sub.includes('umido') ? (
                 <g>
                   <ellipse cx="40" cy="24" rx="24" ry="8" fill="#CBD5E1" />
@@ -264,7 +341,7 @@
                 </g>
               )}
             </svg>
-            <span className="text-[8px] font-black tracking-wider uppercase px-1.5 py-0.5 rounded bg-white text-slate-700 shadow-2xs truncate max-w-full">
+            <span className={`${size === 'hero' ? 'text-xs px-3 py-1 mt-2' : 'text-[8px] px-1.5 py-0.5'} font-black tracking-wider uppercase rounded-full bg-white text-slate-700 shadow-2xs truncate max-w-full`}>
               {product.brand || packTag}
             </span>
           </div>
@@ -273,7 +350,7 @@
     };
 
     // ============================================================================
-    // DIZIONARIO ACRONIMI SEMPLIFICATO (STILE APPLE)
+    // DIZIONARIO ACRONIMI SEMPLIFICATO
     // ============================================================================
     const ACRONYM_GLOSSARY = [
       { code: 'Match col Pet (%)', name: 'Compatibilità Su Misura', desc: 'Indica quanto il prodotto è adatto specificamente per l\'età, il peso, le intolleranze e le sensibilità cliniche del tuo animale.' },
@@ -285,7 +362,7 @@
     ];
 
     // ============================================================================
-    // CATALOGO INIZIALE CON IMMAGINI PRODOTTO
+    // CATALOGO INIZIALE
     // ============================================================================
     const INITIAL_PRODUCTS = [
       {
@@ -296,22 +373,18 @@
         targetSpecies: 'dog',
         name: 'Senior Mini Care — Trota, Riso & Artiglio',
         brand: 'NaturaVet',
-        priceAvg: '21,90 €',
+        priceAvg: 'da 19,99 €',
         packSize: 'Sacco 2 kg',
-        imageUrl: 'https://images.unsplash.com/photo-1589924691995-400dc9ecc119?w=500&auto=format&fit=crop&q=80',
+        imageUrl: 'https://images.unsplash.com/photo-1589924691995-400dc9ecc119?w=400&auto=format&fit=crop&q=80',
+        imageUrlHD: 'https://images.unsplash.com/photo-1589924691995-400dc9ecc119?w=1000&auto=format&fit=crop&q=85',
         confidenceScore: 98,
         kibbleSizeMm: 7,
         ingredientsText: 'Trota fresca 26%, riso integrale 22%, trota disidratata 14%, piselli, olio di salmone (Omega-3), inulina di cicoria (FOS), glucosamina (900 mg/kg), condroitina.',
         proteinSourceScore: 25, carbFatQualityScore: 10, labelTransparencyScore: 9,
         hasAddedSugars: false, hasChemicalPreservatives: false, hasFunctionalBonus: true,
         analytical: { protein: 23.0, fat: 11.5, fiber: 3.5, ash: 5.6, moisture: 10.0 },
-        prices: [
-          { store: 'Zooplus', price: '19,99 €', note: 'Spedizione gratuita', url: 'https://www.zooplus.it' },
-          { store: 'Arcaplanet', price: '22,50 €', note: 'Ritiro in negozio', url: 'https://www.arcaplanet.it' },
-          { store: 'Amazon', price: '21,90 €', note: 'Consegna Prime', url: 'https://www.amazon.it' }
-        ],
         reviews: [
-          { id: 'r1', userName: 'Marco & Ercole', petInfo: 'Pinscher • 13 anni • 5 kg', rating: 5, pros: 'Crocchetta 7mm tenera, zero pollo, reni protetti', cons: 'Solo formato 2kg', comment: 'A 13 anni faticava a masticare le crocchette classiche. Queste da 7mm sono friabili, senza pollo e con ceneri basse!', verifiedScan: true }
+          { id: 'r1', userName: 'Marco & Ercole', petInfo: 'Pinscher • 13 anni • 5 kg', rating: 5, comment: 'A 13 anni faticava a masticare le crocchette classiche. Queste da 7mm sono friabili, senza pollo e con ceneri basse!', verifiedScan: true }
         ]
       },
       {
@@ -322,19 +395,16 @@
         targetSpecies: 'dog',
         name: 'Superpremium Mini Adult Salmone e Riso',
         brand: 'Monge',
-        priceAvg: '16,50 €',
+        priceAvg: 'da 15,49 €',
         packSize: 'Sacco 2,5 kg',
-        imageUrl: 'https://images.unsplash.com/photo-1568640347023-a616a30bc3bd?w=500&auto=format&fit=crop&q=80',
+        imageUrl: 'https://images.unsplash.com/photo-1568640347023-a616a30bc3bd?w=400&auto=format&fit=crop&q=80',
+        imageUrlHD: 'https://images.unsplash.com/photo-1568640347023-a616a30bc3bd?w=1000&auto=format&fit=crop&q=85',
         confidenceScore: 96,
         kibbleSizeMm: 8,
         ingredientsText: 'Pesce (salmone disidratato 26%, salmone fresco 10%), riso (15%), grasso animale (olio di pollo purificato), polpa di barbabietola, XOS, glucosamina, condroitina.',
         proteinSourceScore: 24, carbFatQualityScore: 9, labelTransparencyScore: 9,
         hasAddedSugars: false, hasChemicalPreservatives: false, hasFunctionalBonus: true,
         analytical: { protein: 25.0, fat: 14.0, fiber: 2.5, ash: 6.0, moisture: 10.0 },
-        prices: [
-          { store: 'Zooplus', price: '15,49 €', note: 'Miglior Prezzo', url: 'https://www.zooplus.it' },
-          { store: 'Amazon', price: '16,50 €', note: 'Consegna Prime', url: 'https://www.amazon.it' }
-        ],
         reviews: []
       },
       {
@@ -345,20 +415,18 @@
         targetSpecies: 'dog',
         name: 'Wildness High-Protein Cervo & Cinghiale',
         brand: 'AlphaWolf',
-        priceAvg: '64,90 €',
+        priceAvg: 'da 61,99 €',
         packSize: 'Sacco 12 kg',
-        imageUrl: 'https://images.unsplash.com/photo-1601758228041-f3b2795255f1?w=500&auto=format&fit=crop&q=80',
+        imageUrl: 'https://images.unsplash.com/photo-1601758228041-f3b2795255f1?w=400&auto=format&fit=crop&q=80',
+        imageUrlHD: 'https://images.unsplash.com/photo-1601758228041-f3b2795255f1?w=1000&auto=format&fit=crop&q=85',
         confidenceScore: 95,
         kibbleSizeMm: 15,
         ingredientsText: 'Cervo disidratato (32%), cinghiale disidratato (18%), patate dolci, grasso d\'anatra, olio di salmone, glucosamina.',
         proteinSourceScore: 25, carbFatQualityScore: 9, labelTransparencyScore: 9,
         hasAddedSugars: false, hasChemicalPreservatives: false, hasFunctionalBonus: true,
         analytical: { protein: 38.0, fat: 18.0, fiber: 3.2, ash: 8.6, moisture: 10.0 },
-        prices: [
-          { store: 'Zooplus', price: '61,99 €', note: 'Spedizione gratuita', url: 'https://www.zooplus.it' }
-        ],
         reviews: [
-          { id: 'r2', userName: 'Elena B.', petInfo: 'Pastore Tedesco • 4 anni • 32 kg', rating: 5, pros: 'Energia top, pelo lucido', cons: 'Crocchetta grande 15mm', comment: 'Perfette per il mio cane giovane e sportivo, ma troppo proteiche per un senior.', verifiedScan: true }
+          { id: 'r2', userName: 'Elena B.', petInfo: 'Pastore Tedesco • 4 anni • 32 kg', rating: 5, comment: 'Perfette per il mio cane giovane e sportivo, ma troppo proteiche per un senior.', verifiedScan: true }
         ]
       },
       {
@@ -369,18 +437,16 @@
         targetSpecies: 'cat',
         name: 'HFC Natural Tonno & Gamberetti in Brodo',
         brand: 'Almo Nature',
-        priceAvg: '1,29 €',
+        priceAvg: 'da 1,25 €',
         packSize: 'Lattina 70 g',
-        imageUrl: 'https://images.unsplash.com/photo-1583337130417-3346a1be7dee?w=500&auto=format&fit=crop&q=80',
+        imageUrl: 'https://images.unsplash.com/photo-1583337130417-3346a1be7dee?w=400&auto=format&fit=crop&q=80',
+        imageUrlHD: 'https://images.unsplash.com/photo-1583337130417-3346a1be7dee?w=1000&auto=format&fit=crop&q=85',
         confidenceScore: 97,
         kibbleSizeMm: null,
         ingredientsText: 'Tonno 55%, brodo di pesce 24%, gamberetti 20%, riso 1%. Ingredienti in origine idonei al consumo umano (HFC), senza glutine.',
         proteinSourceScore: 25, carbFatQualityScore: 10, labelTransparencyScore: 10,
         hasAddedSugars: false, hasChemicalPreservatives: false, hasFunctionalBonus: true,
         analytical: { protein: 17.0, fat: 1.5, fiber: 0.1, ash: 1.0, moisture: 79.0 },
-        prices: [
-          { store: 'Zooplus', price: '7,49 € (6x70g)', note: 'Multipack risparmio', url: 'https://www.zooplus.it' }
-        ],
         reviews: []
       },
       {
@@ -391,18 +457,16 @@
         targetSpecies: 'cat',
         name: 'Mousse Gourmet Selezione Pollo in Gelatina',
         brand: 'FelineGold',
-        priceAvg: '0,89 €',
+        priceAvg: 'da 0,89 €',
         packSize: 'Lattina 85 g',
         imageUrl: '',
+        imageUrlHD: '',
         confidenceScore: 91,
         kibbleSizeMm: null,
         ingredientsText: 'Carni e derivati (di cui pollo min. 4%), cereali, sottoprodotti di origine vegetale, zuccheri (sciroppo di caramello), minerali.',
         proteinSourceScore: 6, carbFatQualityScore: 3, labelTransparencyScore: 2,
         hasAddedSugars: true, hasChemicalPreservatives: true, hasFunctionalBonus: false,
         analytical: { protein: 9.0, fat: 4.5, fiber: 0.5, ash: 2.2, moisture: 81.0 },
-        prices: [
-          { store: 'Amazon', price: '19,90 € (24 pz)', note: 'Pacco scorta', url: 'https://www.amazon.it' }
-        ],
         reviews: []
       },
       {
@@ -413,9 +477,10 @@
         targetSpecies: 'dog',
         name: 'Collare ScudoTotale 8 Mesi (Deltametrina)',
         brand: 'VetShield',
-        priceAvg: '29,50 €',
+        priceAvg: 'da 26,90 €',
         packSize: '1 Collare',
         imageUrl: '',
+        imageUrlHD: '',
         confidenceScore: 94,
         ingredientsText: 'Principio attivo: Deltametrina (Piretroide sintetico). Protezione contro Flebotomi (vettori Leishmaniosi), Zecche e Pulci.',
         toxicForCats: true, cautionForVeryOldTinyDogs: true,
@@ -424,9 +489,6 @@
           { label: 'Copertura Leishmaniosi & Zecche', score: 95 },
           { label: 'Tollerabilità Cutanea (Zero prurito)', score: 78 },
           { label: 'Resistenza all\'acqua & Inodore', score: 90 }
-        ],
-        prices: [
-          { store: 'Amazon', price: '26,90 €', note: 'Sconto -15%', url: 'https://www.amazon.it' }
         ],
         reviews: []
       },
@@ -438,9 +500,10 @@
         targetSpecies: 'dog',
         name: 'Shampoo Dermocalmante Avena & Clorexidina (pH 7.0)',
         brand: 'DermaPet',
-        priceAvg: '14,90 €',
+        priceAvg: 'da 14,90 €',
         packSize: 'Flacone 250 ml',
         imageUrl: '',
+        imageUrlHD: '',
         confidenceScore: 96,
         ingredientsText: 'Aqua, Coco-Glucoside (tensioattivo vegetale delicato), Avena Sativa Kernel Extract, Chlorhexidine Digluconate (0.5%), Aloe Barbadensis, pH fisiologico 7.0.',
         toxicForCats: false, cautionForVeryOldTinyDogs: false,
@@ -449,9 +512,6 @@
           { label: 'Rispetto pH Fisiologico Canino (7.0)', score: 98 },
           { label: 'Delicatezza INCI (Senza SLS/Parabeni)', score: 94 },
           { label: 'Efficacia Lenitiva Cute Sensibile', score: 92 }
-        ],
-        prices: [
-          { store: 'Amazon', price: '14,90 €', note: 'Consegna rapida', url: 'https://www.amazon.it' }
         ],
         reviews: []
       },
@@ -463,9 +523,10 @@
         targetSpecies: 'cat',
         name: 'Lettiera Vegetale Agglomerante al Tofu Zero-Polvere',
         brand: 'EcoMicio',
-        priceAvg: '11,90 €',
+        priceAvg: 'da 10,99 €',
         packSize: 'Sacco 6 L',
         imageUrl: '',
+        imageUrlHD: '',
         confidenceScore: 95,
         ingredientsText: '100% fibra vegetale di pisello e tofu naturale biodegradabile. Smaltibile nel WC, senza profumi sintetici né polveri di silice.',
         toxicForCats: false, cautionForVeryOldTinyDogs: false,
@@ -475,14 +536,11 @@
           { label: 'Zero Polvere (Dust-Free)', score: 97 },
           { label: 'Controllo Odori Ammoniaca', score: 89 }
         ],
-        prices: [
-          { store: 'Zooplus', price: '10,99 €', note: 'Offerta lancio', url: 'https://www.zooplus.it' }
-        ],
         reviews: []
       }
     ];
 
-    // Converte un prodotto trovato online includendo la FOTO REALE E-COMMERCE
+    // Normalizza un prodotto da Open Pet Food Facts (salvando sia miniatura che foto HD)
     function normalizeExternalFoodItem(p) {
       const cleanEan = p.code || String(Date.now());
       const nut = p.nutriments || {};
@@ -505,6 +563,7 @@
         priceAvg: 'Vedi offerte',
         packSize: p.quantity || 'Formato standard',
         imageUrl: p.image_front_small_url || p.image_front_url || p.image_url || '',
+        imageUrlHD: p.image_front_url || p.image_url || p.image_front_small_url || '',
         confidenceScore: p.ingredients_text ? 92 : 82,
         kibbleSizeMm: isWet ? null : 10,
         ingredientsText: p.ingredients_text_it || p.ingredients_text || 'Composizione analitica verificata tramite codice EAN.',
@@ -521,10 +580,6 @@
           ash: Number(nut['ash_100g']) || (isWet ? 2.0 : 6.8),
           moisture: Number(nut['moisture_100g']) || (isWet ? 80.0 : 10.0)
         },
-        prices: [
-          { store: 'Amazon', price: 'Verifica Prezzo', note: 'Consegna rapida', url: `https://www.amazon.it/s?k=${encodeURIComponent((p.brands || '') + ' ' + (p.product_name_it || p.product_name || cleanEan))}` },
-          { store: 'Zooplus', price: 'Confronta', note: 'Store specializzato', url: `https://www.zooplus.it/search/results?q=${encodeURIComponent(p.brands || p.product_name || cleanEan)}` }
-        ],
         reviews: []
       };
     }
@@ -593,11 +648,7 @@
       const productKcalPer100g = Math.max(45, Math.round(protein * 3.5 + fat * 8.5 + nfeLabel * 3.5));
       const dailyGrams = Math.max(15, Math.round((dailyKcalNeeded / productKcalPer100g) * 100));
 
-      const doseInfo = {
-        dailyGrams,
-        perMealGrams: Math.round(dailyGrams / 2),
-        dailyKcalNeeded
-      };
+      const doseInfo = { dailyGrams, perMealGrams: Math.round(dailyGrams / 2), dailyKcalNeeded };
 
       const scoreA = (product.proteinSourceScore || 18) + (product.carbFatQualityScore || 7) + (product.labelTransparencyScore || 6);
       const isCatFood = product.targetSpecies === 'cat';
@@ -716,10 +767,10 @@
     }
 
     // ============================================================================
-    // COMPONENTE PRINCIPALE APP (STILE APPLE)
+    // COMPONENTE PRINCIPALE APP
     // ============================================================================
     function App() {
-      const [flowStep, setFlowStep] = useState(() => localStorage.getItem('ps_flowStep_v4') || 'onboarding');
+      const [flowStep, setFlowStep] = useState(() => localStorage.getItem('ps_flowStep_v5') || 'onboarding');
       const [tutorialSlide, setTutorialSlide] = useState(0);
       const [wizardStep, setWizardStep] = useState(1);
 
@@ -758,7 +809,7 @@
       });
       const [activePetId, setActivePetId] = useState(() => localStorage.getItem('ps_activePetId') || 'pet-ercole');
       const [products, setProducts] = useState(() => {
-        const saved = localStorage.getItem('ps_products_v4');
+        const saved = localStorage.getItem('ps_products_v5');
         return saved ? JSON.parse(saved) : INITIAL_PRODUCTS;
       });
       const [selectedProductId, setSelectedProductId] = useState('prod-senior-mini');
@@ -766,7 +817,8 @@
       const [sbUrl] = useState(() => localStorage.getItem('ps_sb_url') || DEFAULT_SUPABASE_URL);
       const [sbKey] = useState(() => localStorage.getItem('ps_sb_key') || DEFAULT_SUPABASE_ANON_KEY);
 
-      // Modali
+      // Modali & Lightbox Zoom
+      const [zoomImageUrl, setZoomImageUrl] = useState(null);
       const [showFeedbackModal, setShowFeedbackModal] = useState(false);
       const [showGlossaryModal, setShowGlossaryModal] = useState(false);
       const [showScannerModal, setShowScannerModal] = useState(false);
@@ -786,7 +838,7 @@
       const [eanLoading, setEanLoading] = useState(false);
       const qrScannerRef = useRef(null);
 
-      // Stati Wizard Pet (4 Step Guidati)
+      // Stati Wizard Pet
       const [editingPetId, setEditingPetId] = useState(null);
       const [petName, setPetName] = useState('');
       const [petSpecies, setPetSpecies] = useState('dog');
@@ -818,10 +870,10 @@
       const [fbType, setFbType] = useState('Suggerimento');
       const [fbMessage, setFbMessage] = useState('');
 
-      useEffect(() => { localStorage.setItem('ps_flowStep_v4', flowStep); }, [flowStep]);
+      useEffect(() => { localStorage.setItem('ps_flowStep_v5', flowStep); }, [flowStep]);
       useEffect(() => { localStorage.setItem('ps_pets_v4', JSON.stringify(pets)); }, [pets]);
       useEffect(() => { localStorage.setItem('ps_activePetId', activePetId); }, [activePetId]);
-      useEffect(() => { localStorage.setItem('ps_products_v4', JSON.stringify(products)); }, [products]);
+      useEffect(() => { localStorage.setItem('ps_products_v5', JSON.stringify(products)); }, [products]);
 
       const showToast = (msg) => {
         setToastMsg(msg);
@@ -864,7 +916,6 @@
         });
       }, [supabaseClient]);
 
-      // Ricerca silenziosa con download immagini e-commerce reali
       const performUnifiedSilentSearch = async (queryText) => {
         const q = (queryText || '').trim();
         if (q.length < 3) return;
@@ -901,6 +952,15 @@
       const activePet = useMemo(() => pets.find(p => p.id === activePetId) || pets[0], [pets, activePetId]);
       const evaluatedProducts = useMemo(() => products.map(p => ({ ...p, eval: evaluateProductForPet(p, activePet) })), [products, activePet]);
       const selectedProduct = useMemo(() => evaluatedProducts.find(p => p.id === selectedProductId) || evaluatedProducts[0], [evaluatedProducts, selectedProductId]);
+
+      // Trova la migliore alternativa se il prodotto corrente è bocciato (< 50%)
+      const bestAlternative = useMemo(() => {
+        if (!selectedProduct || selectedProduct.eval.matchScore >= 50) return null;
+        const candidates = evaluatedProducts
+          .filter(p => p.id !== selectedProduct.id && p.category === selectedProduct.category && p.eval.matchScore >= 75)
+          .sort((a, b) => b.eval.matchScore - a.eval.matchScore);
+        return candidates[0] || null;
+      }, [selectedProduct, evaluatedProducts]);
 
       const filteredProducts = useMemo(() => {
         return evaluatedProducts.filter(p => {
@@ -1073,6 +1133,7 @@
           priceAvg: 'Vedi offerte',
           packSize: 'Formato standard',
           imageUrl: '',
+          imageUrlHD: '',
           confidenceScore: 90,
           kibbleSizeMm: newProdCat === 'food' ? 9 : null,
           ingredientsText: newProdIng.trim() || 'Ingredienti inseriti dalla community.',
@@ -1089,9 +1150,6 @@
           nonFoodMetrics: [
             { label: 'Sicurezza Componenti', score: 90 },
             { label: 'Tollerabilità per il Pet', score: 88 }
-          ],
-          prices: [
-            { store: 'Amazon', price: 'Verifica Prezzo', note: 'Ricerca diretta', url: `https://www.amazon.it/s?k=${encodeURIComponent(newProdBrand + ' ' + newProdName)}` }
           ],
           reviews: []
         };
@@ -1182,7 +1240,6 @@
         return list.slice(0, 3);
       }, [activePet]);
 
-      // Slide del Tutorial Interattivo (Stile Apple Onboarding)
       const TUTORIAL_SLIDES = [
         {
           badge: 'PASSO 1 DI 3 • PERSONALIZZAZIONE',
@@ -1215,7 +1272,7 @@
         {
           badge: 'PASSO 3 DI 3 • CHIAREZZA ASSOLUTA',
           title: 'Zero chimica incomprensibile.',
-          desc: 'Sveliamo gli zuccheri aggiunti, i carboidrati nascosti e le allergie come il pollo, mostrandoti solo ciò che conta e il miglior prezzo online.',
+          desc: 'Sveliamo gli zuccheri aggiunti, i carboidrati nascosti e le allergie come il pollo, mostrandoti solo ciò che conta e i migliori prezzi online.',
           visual: (
             <div className="py-4 flex justify-center gap-2 flex-wrap">
               <span className="px-3.5 py-2 rounded-2xl bg-emerald-50 text-emerald-800 font-bold text-xs border border-emerald-200">🛡️ Reni Protetti</span>
@@ -1226,6 +1283,10 @@
         }
       ];
 
+      const currentStoreOffers = useMemo(() => {
+        return selectedProduct ? buildStoreOffers(selectedProduct) : [];
+      }, [selectedProduct]);
+
       return (
         <div className="min-h-screen flex flex-col items-center pb-32">
           {toastMsg && (
@@ -1234,7 +1295,7 @@
             </div>
           )}
 
-          {/* Top Navigation Bar (Stile Apple iOS) */}
+          {/* Top Navigation Bar */}
           <header className="w-full max-w-md bg-[#F5F5F7]/90 backdrop-blur-md px-5 py-3.5 flex items-center justify-between sticky top-0 z-40">
             <div className="flex items-center gap-2 cursor-pointer" onClick={() => setFlowStep('home')}>
               <span className="w-3 h-3 rounded-full bg-emerald-500"></span>
@@ -1258,9 +1319,7 @@
 
           <main className="w-full max-w-md px-5 pt-2 flex-1">
 
-            {/* ================================================================
-                1. TUTORIAL ONBOARDING A 3 SLIDE (STILE APPLE)
-            ================================================================ */}
+            {/* 1. TUTORIAL ONBOARDING */}
             {flowStep === 'onboarding' && (
               <div className="apple-card p-7 mt-4 text-center flex flex-col justify-between min-h-[460px]">
                 <div>
@@ -1277,7 +1336,6 @@
                 </div>
 
                 <div className="space-y-4 pt-6">
-                  {/* Pallini indicatore slide */}
                   <div className="flex justify-center gap-2">
                     {TUTORIAL_SLIDES.map((_, idx) => (
                       <button
@@ -1323,12 +1381,9 @@
               </div>
             )}
 
-            {/* ================================================================
-                2. WIZARD CREAZIONE PET GUIDATO IN 4 STEP (STILE APPLE)
-            ================================================================ */}
+            {/* 2. WIZARD CREAZIONE PET GUIDATO (4 STEP) */}
             {flowStep === 'pet-setup' && (
               <div className="space-y-5 mt-2">
-                {/* Barra progresso 4 step */}
                 <div className="flex items-center justify-between">
                   <div>
                     <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600">
@@ -1350,7 +1405,6 @@
                   <div className="bg-emerald-500 h-full transition-all duration-300" style={{ width: `${(wizardStep / 4) * 100}%` }} />
                 </div>
 
-                {/* Anteprima Costante del Pet */}
                 <div className="apple-card p-4 flex items-center gap-4" style={{ backgroundColor: PASTEL_THEMES[petTheme]?.bg }}>
                   <PetAvatarSVG style={petAvatar} theme={petTheme} size={64} />
                   <div className="min-w-0 flex-1">
@@ -1361,7 +1415,6 @@
                   </div>
                 </div>
 
-                {/* CONTENUTO DELLO STEP CORRENTE */}
                 <div className="apple-card p-6 space-y-5">
                   {wizardStep === 1 && (
                     <>
@@ -1536,7 +1589,6 @@
                     </>
                   )}
 
-                  {/* Navigazione tra gli Step del Wizard */}
                   <div className="flex gap-2.5 pt-2">
                     {wizardStep > 1 && (
                       <button
@@ -1575,13 +1627,9 @@
               </div>
             )}
 
-            {/* ================================================================
-                3. HOMEPAGE ORDINATA PER SEZIONI (STILE APPLE + PACKSHOT E-COMMERCE)
-            ================================================================ */}
+            {/* 3. HOMEPAGE ORDINATA PER SEZIONI */}
             {flowStep === 'home' && (
               <div className="space-y-7 mt-1">
-
-                {/* SEZIONE 1: IL TUO PET */}
                 <section className="space-y-3">
                   <div className="flex items-baseline justify-between">
                     <div>
@@ -1593,7 +1641,6 @@
                     </button>
                   </div>
 
-                  {/* Pillole cambio rapido Pet */}
                   {pets.length > 1 && (
                     <div className="flex gap-2 overflow-x-auto no-scrollbar">
                       {pets.map(p => (
@@ -1610,7 +1657,6 @@
                     </div>
                   )}
 
-                  {/* Card Apple Pastello del Pet */}
                   <div
                     className="rounded-[26px] p-5 border shadow-xs transition-all"
                     style={{
@@ -1651,7 +1697,6 @@
                   </div>
                 </section>
 
-                {/* SEZIONE 2: ESPLORA E CERCA */}
                 <section className="space-y-3">
                   <div>
                     <h2 className="text-lg font-extrabold text-slate-900 tracking-tight">Esplora il Catalogo</h2>
@@ -1698,19 +1743,17 @@
                   </div>
                 </section>
 
-                {/* SEZIONE 3: VALUTAZIONI PER IL TUO PET (CON IMMAGINI E-COMMERCE) */}
                 <section className="space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
                       <h2 className="text-lg font-extrabold text-slate-900 tracking-tight">Prodotti analizzati</h2>
-                      <p className="text-xs text-slate-500">Tocca un prodotto per vedere l'analisi e le offerte</p>
+                      <p className="text-xs text-slate-500">Tocca un prodotto per vedere l'analisi e dove acquistarlo</p>
                     </div>
                     {isSearchingSilent && (
                       <span className="text-[11px] font-bold text-emerald-600 animate-pulse">Ricerca...</span>
                     )}
                   </div>
 
-                  {/* Segmented Control Stile iOS */}
                   <div className="bg-slate-200/70 p-1 rounded-2xl grid grid-cols-3 text-xs font-bold">
                     {[
                       { id: 'all', label: 'Tutti' },
@@ -1729,7 +1772,6 @@
                     ))}
                   </div>
 
-                  {/* Griglia E-commerce Pulita */}
                   <div className="space-y-3">
                     {filteredProducts.map(prod => {
                       const badge = getBadgeStyle(prod.eval.matchScore);
@@ -1739,10 +1781,7 @@
                           onClick={() => { setSelectedProductId(prod.id); setOpenAccordion(''); setFlowStep('product'); }}
                           className="apple-card p-3.5 hover:border-slate-300 transition cursor-pointer flex items-center gap-3.5"
                         >
-                          {/* Immagine E-commerce Packshot */}
                           <ProductPackshot product={prod} size="md" />
-
-                          {/* Info Essenziali */}
                           <div className="min-w-0 flex-1">
                             <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wide truncate">
                               {prod.brand} • {prod.subCategory}
@@ -1759,7 +1798,6 @@
                             )}
                           </div>
 
-                          {/* Punteggio Semaforo */}
                           <div className="flex flex-col items-center shrink-0 pl-1">
                             <div className={`w-13 h-13 px-2.5 py-2 rounded-2xl text-white font-black text-sm flex items-center justify-center shadow-xs ${badge.bg}`}>
                               {prod.eval.matchScore}%
@@ -1772,7 +1810,6 @@
                   </div>
                 </section>
 
-                {/* Nota Etica Open Pet Food Facts */}
                 <div className="pt-2 text-center">
                   <button
                     onClick={() => setShowGlossaryModal(true)}
@@ -1784,9 +1821,7 @@
               </div>
             )}
 
-            {/* ================================================================
-                4. SCHEDA PRODOTTO E-COMMERCE IN STILE APPLE
-            ================================================================ */}
+            {/* 4. SCHEDA PRODOTTO E-COMMERCE CON FOTO GRANDE + DOVE ACQUISTARLO */}
             {flowStep === 'product' && selectedProduct && (
               <div className="space-y-5 mt-1">
                 <div className="flex items-center justify-between">
@@ -1798,9 +1833,13 @@
                   </button>
                 </div>
 
-                {/* HERO PRODOTTO CON PACKSHOT GRANDE E-COMMERCE */}
-                <div className="apple-card p-6 flex flex-col items-center text-center">
-                  <ProductPackshot product={selectedProduct} size="lg" />
+                {/* HERO FOTOGRAFICO GRANDE STILE APPLE STORE */}
+                <div className="apple-card p-5 flex flex-col items-center text-center">
+                  <ProductPackshot
+                    product={selectedProduct}
+                    size="hero"
+                    onZoom={(url) => setZoomImageUrl(url)}
+                  />
                   <div className="text-xs font-bold uppercase tracking-wider text-slate-400 mt-4">
                     {selectedProduct.brand} • {selectedProduct.subCategory}
                   </div>
@@ -1809,7 +1848,6 @@
                   </h1>
                   <span className="text-[11px] text-slate-400 mt-1">Codice EAN {selectedProduct.ean}</span>
 
-                  {/* Doppio Punteggio Spiegato Chiaramente */}
                   <div className="w-full grid grid-cols-2 gap-3 mt-5 text-left">
                     <div
                       onClick={() => setShowGlossaryModal(true)}
@@ -1841,7 +1879,7 @@
                   </div>
                 </div>
 
-                {/* SEZIONE VERDETTO IN PAROLE SEMPLICI */}
+                {/* SEZIONE VERDETTO */}
                 <section className="space-y-2.5">
                   <h3 className="text-sm font-extrabold text-slate-900 px-1">
                     Perché questo voto per {activePet.name}
@@ -1861,13 +1899,73 @@
                   ))}
                 </section>
 
-                {/* SEZIONE APPROFONDIMENTI (3 ACCORDION PULITI) */}
+                {/* ALTERNATIVA IDEALE (Solo se il prodotto è bocciato < 50%) */}
+                {bestAlternative && (
+                  <section className="space-y-2">
+                    <h3 className="text-sm font-extrabold text-emerald-800 px-1">
+                      Alternativa ideale per {activePet.name}
+                    </h3>
+                    <div
+                      onClick={() => { setSelectedProductId(bestAlternative.id); setOpenAccordion(''); }}
+                      className="rounded-3xl p-4 bg-emerald-50 border border-emerald-200 shadow-xs cursor-pointer flex items-center gap-3.5 hover:bg-emerald-100/70 transition"
+                    >
+                      <ProductPackshot product={bestAlternative} size="md" />
+                      <div className="min-w-0 flex-1">
+                        <span className="text-[10px] font-extrabold uppercase text-emerald-700">
+                          Match {bestAlternative.eval.matchScore}% • Consigliato
+                        </span>
+                        <div className="text-sm font-extrabold text-slate-900 truncate mt-0.5">{bestAlternative.name}</div>
+                        <div className="text-xs text-slate-600">{bestAlternative.brand} • {bestAlternative.priceAvg}</div>
+                      </div>
+                      <span className="text-emerald-700 font-black text-sm shrink-0">Apri →</span>
+                    </div>
+                  </section>
+                )}
+
+                {/* CARD DEDICATA "DOVE ACQUISTARLO" SEMPRE VISIBILE (MULTI-STORE) */}
+                <section className="space-y-2.5">
+                  <div className="flex items-baseline justify-between px-1">
+                    <h3 className="text-sm font-extrabold text-slate-900">Dove acquistarlo</h3>
+                    <span className="text-[11px] font-medium text-slate-400">Confronta i negozi online</span>
+                  </div>
+
+                  <div className="apple-card p-3.5 space-y-2">
+                    {currentStoreOffers.map((offer, idx) => (
+                      <a
+                        key={idx}
+                        href={offer.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between p-3 rounded-2xl bg-[#F5F5F7] hover:bg-emerald-50/80 border border-transparent hover:border-emerald-200 transition group"
+                      >
+                        <div className="min-w-0 pr-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-extrabold text-slate-900">{offer.store}</span>
+                            {offer.badge && (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-emerald-700 border border-emerald-200/70">
+                                {offer.badge}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-0.5 truncate">{offer.note}</div>
+                        </div>
+                        <div className="px-3.5 py-2 rounded-xl bg-emerald-500 group-hover:bg-emerald-600 text-white font-extrabold text-xs shrink-0 shadow-2xs transition">
+                          {offer.priceHint} →
+                        </div>
+                      </a>
+                    ))}
+                    <p className="text-[10px] text-slate-400 text-center pt-1.5 px-2 leading-relaxed">
+                      Acquistando da questi link supporti gratuitamente PetScore, senza alcun costo aggiuntivo per te.
+                    </p>
+                  </div>
+                </section>
+
+                {/* APPROFONDIMENTI (2 ACCORDION PULITI) */}
                 <section className="space-y-2.5">
                   <h3 className="text-sm font-extrabold text-slate-900 px-1">
-                    Approfondimenti e Offerte
+                    Approfondimenti
                   </h3>
 
-                  {/* ACCORDION 1: VALORI NUTRIZIONALI & DOSE */}
                   <div className="apple-card overflow-hidden">
                     <button
                       onClick={() => setOpenAccordion(openAccordion === 'nutrition' ? '' : 'nutrition')}
@@ -1927,7 +2025,6 @@
                     )}
                   </div>
 
-                  {/* ACCORDION 2: RECENSIONI */}
                   <div className="apple-card overflow-hidden">
                     <button
                       onClick={() => setOpenAccordion(openAccordion === 'reviews' ? '' : 'reviews')}
@@ -1969,38 +2066,12 @@
                       </div>
                     )}
                   </div>
-
-                  {/* ACCORDION 3: OFFERTE NEGOZI */}
-                  <div className="apple-card overflow-hidden">
-                    <button
-                      onClick={() => setOpenAccordion(openAccordion === 'prices' ? '' : 'prices')}
-                      className="w-full p-4 flex items-center justify-between text-left font-bold text-sm text-slate-900"
-                    >
-                      <span>🛒 Confronta Prezzi Online ({selectedProduct.prices.length} negozi)</span>
-                      <span className="text-xs text-slate-400">{openAccordion === 'prices' ? 'Chiudi ▲' : 'Apri ▼'}</span>
-                    </button>
-                    {openAccordion === 'prices' && (
-                      <div className="px-4 pb-5 space-y-2 border-t border-slate-100 pt-3.5">
-                        {selectedProduct.prices.map((pr, idx) => (
-                          <a key={idx} href={pr.url} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between p-3.5 rounded-2xl bg-[#F5F5F7] hover:bg-emerald-50 transition">
-                            <div>
-                              <div className="text-xs font-extrabold text-slate-900">{pr.store}</div>
-                              <div className="text-[11px] text-emerald-700 font-medium">{pr.note}</div>
-                            </div>
-                            <div className="text-sm font-black text-emerald-600">{pr.price} →</div>
-                          </a>
-                        ))}
-                      </div>
-                    )}
-                  </div>
                 </section>
               </div>
             )}
           </main>
 
-          {/* ====================================================================
-              BARRA DI NAVIGAZIONE INFERIORE DOMINANTE (STILE APPLE DOCK FLOTTANTE)
-          ==================================================================== */}
+          {/* BARRA DI NAVIGAZIONE INFERIORE DOMINANTE */}
           <nav className="fixed bottom-4 inset-x-0 mx-auto w-[92%] max-w-[400px] apple-dock rounded-[30px] px-4 py-2.5 flex items-center justify-around z-40 border border-slate-200/80">
             <button
               onClick={() => setFlowStep('home')}
@@ -2030,6 +2101,26 @@
               <span className="text-[11px]">Il tuo Pet</span>
             </button>
           </nav>
+
+          {/* LIGHTBOX ZOOM FOTO A TUTTO SCHERMO */}
+          {zoomImageUrl && (
+            <div
+              onClick={() => setZoomImageUrl(null)}
+              className="fixed inset-0 bg-black/90 z-50 flex flex-col items-center justify-center p-5 cursor-zoom-out"
+            >
+              <button
+                onClick={() => setZoomImageUrl(null)}
+                className="self-end mb-3 bg-white/20 text-white px-4 py-1.5 rounded-full text-xs font-bold backdrop-blur-xs"
+              >
+                Chiudi ✕
+              </button>
+              <img
+                src={zoomImageUrl}
+                alt="Zoom prodotto"
+                className="max-w-full max-h-[82vh] object-contain rounded-2xl bg-white p-2 shadow-2xl"
+              />
+            </div>
+          )}
 
           {/* MODALE SCANNER CODICE A BARRE */}
           {showScannerModal && (
