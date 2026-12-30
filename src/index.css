@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+@layer base {
+  body { background: #F5F5F7; color: #1D1D1F; -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased; }
+  button, a, label, select { touch-action: manipulation; }
+  button:not(:disabled), select, summary { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-emerald-600); outline-offset: 2px; }
+  input, select, textarea { font-size: 16px; } /* sotto i 16px iPhone ingrandisce la pagina */
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+}
+
+@layer components {
+  .card { @apply bg-white rounded-3xl border border-black/5 shadow-[0_4px_24px_rgba(0,0,0,0.04)]; }
+  .btn, .btn-primary, .btn-dark, .btn-soft { @apply inline-flex items-center justify-center gap-2 min-h-12 px-5 rounded-2xl font-bold text-base text-center transition disabled:opacity-50; }
+  .btn-primary { @apply bg-emerald-700 text-white hover:bg-emerald-800; }
+  .btn-dark { @apply bg-slate-900 text-white hover:bg-slate-800; }
+  .btn-soft { @apply bg-slate-100 text-slate-800 hover:bg-slate-200; }
+  .field { @apply w-full min-h-12 px-4 py-3 rounded-2xl bg-slate-100 border border-transparent text-slate-900 placeholder:text-slate-500; }
+  .label { @apply block text-sm font-bold text-slate-800 mb-1.5; }
+  .hint { @apply text-sm text-slate-600 leading-relaxed; }
+  .h1 { @apply text-2xl font-extrabold tracking-tight text-slate-900 leading-tight; }
+  .h2 { @apply text-lg font-extrabold tracking-tight text-slate-900; }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+@utility pb-safe { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
