@@ -62,7 +62,7 @@ export default function Home() {
             {pets.map(p => <button key={p.id} type="button" role="radio" aria-checked={p.id === pet.id} onClick={() => setActiveId(p.id)} className={`min-h-11 px-4 rounded-full text-sm font-bold shrink-0 border ${p.id === pet.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'}`}>{p.name}</button>)}
           </div>
         )}
-        <PetCard pet={pet} action="Modifica" onClick={() => go(`pet/${pet.id}`)} />
+        <PetCard key={pet.id} greet pet={pet} action="Modifica" onClick={() => go(`pet/${pet.id}`)} />
       </section>
 
       <button type="button" onClick={() => go('scan')} className="w-full rounded-3xl bg-emerald-700 text-white p-5 flex items-center gap-4 text-left hover:bg-emerald-800">

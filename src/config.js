@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.2.1';
+export const APP_VERSION = '0.3.0';
 
 // Le chiavi arrivano dalle variabili d'ambiente di Vercel (vedi README).
 export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || '';

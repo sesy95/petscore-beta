@@ -47,6 +47,10 @@ Se mancano valori nutrizionali, il voto si calcola sul resto e non supera 74.
 Crescita: fino a 12 mesi, 18 per cani che pesano già più di 25 kg. Senior: cane da 8 anni, gatto da 11.
 75–100 Adatto, 50–74 Con riserva, 0–49 Sconsigliato.
 
+## Allergie e intolleranze considerate
+
+Pollo e pollame (non l'anatra), manzo, pesce e crostacei, cereali (riso compreso), latticini, agnello e ovini, maiale, uova, soia, legumi (soia compresa, erba medica esclusa).
+
 ## Dose indicativa
 
 Solo per alimenti completi, con dati completi, ad animali adulti e senza problemi ai reni. Intervallo di ±10%.

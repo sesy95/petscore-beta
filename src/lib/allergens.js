@@ -17,6 +17,8 @@ const GENERIC_PLANT = [
   /\bsous-produits d'origine vegetale\b/, /\bextraits de proteines vegetales\b/, /\bpflanzliche\w* (?:nebenerzeugnisse|eiweiss\w*)/, /\bsubproductos de origen vegetal\b/,
 ];
 
+const SOY = [/\bsoia\b/, /\bsoya\w*/, /\bsoy(?:bean\w*)?\b/, /\bsoja\w*/];
+
 export const ALLERGY_OPTIONS = [
   {
     id: 'pollo', label: 'Pollo e pollame', short: 'pollo',
@@ -72,6 +74,49 @@ export const ALLERGY_OPTIONS = [
       /\b\w*milch\w*/, /\bmolke\w*/, /\bkase\b/, /\bkaese\b/, /\bleche\b/, /\bqueso\b/, /\bsuero\b/, /\blacteos?\b/,
     ],
     maybe: [],
+  },
+  {
+    id: 'agnello', label: 'Agnello e ovini', short: 'agnello',
+    desc: 'Agnello, pecora e montone',
+    sure: [
+      /\bagnell\w*/, /\bovin[oiae]\b/, /\bpecor[ae]\b/, /\bmonton[ei]\b/, /\blambs?\b/, /\bmutton\b/, /\bsheep\b/, /\bovine\b/,
+      /\bagneaux?\b/, /\bmoutons?\b/, /\blamm(?!ell)\w*/, /\bschaf\w*/, /\bhammel\w*/, /\bcorderos?\b/, /\bovejas?\b/,
+    ],
+    maybe: GENERIC_ANIMAL,
+  },
+  {
+    id: 'maiale', label: 'Maiale e suino', short: 'maiale',
+    desc: 'Maiale, prosciutto, strutto e derivati suini',
+    sure: [
+      /\bmaial\w*/, /\bsuin\w*/, /\bprosciutt\w*/, /\bstrutto\b/, /\blardo\b/, /\bpork\b/, /\bpigs?\b/, /\bham\b/, /\bbacon\b/, /\blard\b/, /\bporcine\b/,
+      /\bporcs?\b/, /\bjambon\b/, /schwein/, /schinken/, /\bcerdos?\b/, /\bporcin[oa]s?\b/, /\bjamon\b/,
+    ],
+    maybe: GENERIC_ANIMAL,
+  },
+  {
+    id: 'uova', label: 'Uova', short: 'uova',
+    desc: 'Uova intere, in polvere, tuorlo e albume',
+    sure: [
+      /\buov[ao]\b/, /\bovoprodott\w*/, /\btuorl\w*/, /\balbum[ei]\b/, /\beggs?\b/, /\boeufs?\b/,
+      /\beier\w*/, /\bei\b/, /\beipulver\b/, /\bvollei\w*/, /\b(?:trocken|huhner)ei\b/, /\bhuevos?\b/,
+    ],
+    maybe: [],
+  },
+  {
+    id: 'soia', label: 'Soia', short: 'soia',
+    desc: 'Farina, proteine, olio e lecitina di soia',
+    sure: SOY,
+    maybe: GENERIC_PLANT,
+  },
+  {
+    id: 'legumi', label: 'Legumi', short: 'legumi',
+    desc: 'Piselli, lenticchie, ceci, fave, fagioli, lupini e soia',
+    sure: [
+      ...SOY, /\blegum\w*/, /\bpisell\w*/, /\blenticch\w*/, /\bcec[ei]\b/, /\bfav[ea]\b/, /\bfavino\b/, /\bfagiol\w*/, /\blupin\w*/, /\bcarrub\w*/,
+      /\bpeas?\b/, /\blentils?\b/, /\bchickpeas?\b/, /\bbeans?\b/, /\bpulses?\b/, /\bcarob\b/, /\bpois\b/, /\blentilles?\b/, /\bfeves?\b/, /\bharicots?\b/, /\bfeveroles?\b/,
+      /erbsen?/, /\blinsen?\w*/, /bohnen?/, /\bhulsenfrucht\w*/, /\bguisantes?\b/, /\bgarbanzos?\b/, /\blentejas?\b/, /\balubias?\b/, /\bhabas?\b/,
+    ],
+    maybe: GENERIC_PLANT,
   },
 ];
 

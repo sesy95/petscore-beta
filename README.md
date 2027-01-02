@@ -1,4 +1,4 @@
-# PetScore 0.2, versione per il test
+# PetScore 0.3, versione per il test
 
 ## Metterla online
 
@@ -22,7 +22,7 @@ In **Settings > Environment Variables** aggiungi, per Production e Preview:
 Se le aggiungi dopo la pubblicazione, serve un nuovo **Redeploy**.
 
 ### 3. GitHub
-1. Crea un ramo nuovo, per esempio `versione-0.2`, così il sito attuale resta com'è.
+1. Crea un ramo nuovo, per esempio `versione-0.3`, così il sito attuale resta com'è.
 2. Carica nel ramo il **contenuto** della cartella `petscore`, sostituendo il vecchio `index.html`. `package.json` deve stare nella cartella principale del repository.
 3. Se Vercel è collegato al repository, crea un'anteprima del ramo: provala dal telefono.
 4. Se va bene, unisci il ramo a `main`.

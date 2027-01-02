@@ -73,10 +73,27 @@ describe('allergie', () => {
     expect(status('Lamm, Weizenmehl', 'cereali')).toBe('present');
     expect(status('agnello, riso', 'cereali')).toBe('present');
   });
+  it('riconosce le nuove allergie in cinque lingue, senza falsi allarmi', () => {
+    const yes = {
+      agnello: ['lamb meal', 'agneau 20%', 'Lammfleisch', 'cordero', 'proteine ovine', 'montone'],
+      maiale: ['proteine suine', 'pork liver', 'porc', 'Schweinefett', 'cerdo', 'strutto'],
+      uova: ['uova intere', 'dried egg', 'oeufs séchés', 'Eier', 'Volleipulver', 'huevo'],
+      soia: ['farina di soia', 'soya bean meal', 'soybean oil', 'soja', 'Sojaschrot'],
+      legumi: ['piselli', 'chickpeas', 'pois', 'Erbsenstärke', 'Ackerbohnen', 'guisantes', 'farina di soia'],
+    };
+    for (const [id, list] of Object.entries(yes)) for (const t of list) expect(status(t, id), `${id}: ${t}`).toBe('present');
+    expect(status('bovino, patate', 'agnello')).toBe('absent');
+    expect(status('boeuf, riz', 'uova')).toBe('absent');
+    expect(status('Rindfleisch, Eiweiss', 'uova')).toBe('absent');
+    expect(status('poisson, riz', 'legumi')).toBe('absent');
+    expect(status('pollo, senza soia', 'soia')).toBe('absent');
+    expect(status('pollo, sottoprodotti di origine vegetale', 'soia')).toBe('maybe');
+    expect(status('carni e derivati', 'maiale')).toBe('maybe');
+  });
   it('un allergene presente porta sempre a sconsigliato, senza dose', () => {
-    const samples = { pollo: 'pollo', manzo: 'manzo', pesce: 'salmone', cereali: 'mais', latticini: 'latte' };
+    const samples = { pollo: 'pollo', manzo: 'manzo', pesce: 'salmone', cereali: 'mais', latticini: 'latte', agnello: 'grasso di agnello', maiale: 'prosciutto', uova: 'uova essiccate', soia: 'lecitina di soia', legumi: 'fibra di piselli' };
     for (const { id } of ALLERGY_OPTIONS) {
-      const r = evaluate(food({ ingredientsText: `Agnello 40%, ${samples[id]}` }), pet({ allergies: [id] }));
+      const r = evaluate(food({ ingredientsText: `Anatra 40%, ${samples[id]}` }), pet({ allergies: [id] }));
       expect(r.verdict, id).toBe('avoid'); expect(r.dose).toBeNull();
     }
   });
